@@ -1,0 +1,36 @@
+# Distribution/packaging
+build
+dist
+*.egg-info
+# PyCharm
+.idea
+# Spyder
+.spyproject
+# VsCode
+.vscode
+
+# General
+lint-report.txt
+pep8-report.txt
+*.pyc
+*~
+*.orig
+
+testfile
+
+TAGS
+
+*.log
+.DS_Store
+
+# Cython produces C source files and can produce HTML
+*.c
+*.html
+*.so
+*.pyd
+
+__pycache__
+.*_cache
+*.code-workspace
+
+mass/_version.py
