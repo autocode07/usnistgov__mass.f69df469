@@ -556,29 +556,56 @@ class SmoothingSpline:
         """Return the value of (the `der`th derivative of) the smoothing spline
                 at data points `x`."""
         scalar = np.isscalar(x)
-        x = np.asarray(x) / self.xscale
-        splresult = splev(x, (self.basis.padknots, self.coeff, 3), der=der)
-        low = x < self.x[0]
-        high = x > self.x[-1]
-        if np.any(low):
+        x = np.asarray(x, dtype=float)
+        if scalar and x.size == 1:
+            x = x.reshape(1)
+    
+        # Scale x coordinates to match internal representation
+        x_scaled = x / self.xscale
+    
+        # Get the knot range for determining extrapolation
+        x_min = self.basis.knots[0]
+        x_max = self.basis.knots[-1]
+    
+        # Determine which points need extrapolation
+        extrap_low = x_scaled < x_min
+        extrap_high = x_scaled > x_max
+        interp = np.logical_and(~extrap_low, ~extrap_high)
+    
+        result = np.zeros_like(x, dtype=float)
+    
+        # Handle extrapolation below range
+        if np.any(extrap_low):
             if der == 0:
-                splresult[low] = self.lowline(x[low] - self.x[0])
+                result[extrap_low] = self.lowline(x[extrap_low])
             elif der == 1:
-                splresult[low] = self.lowline.coeffs[0]
-            elif der >= 2:
-                splresult[low] = 0.0
-        if np.any(high):
+                result[extrap_low] = self.lowline.deriv()(x[extrap_low])
+            else:
+                result[extrap_low] = 0.0
+    
+        # Handle extrapolation above range  
+        if np.any(extrap_high):
             if der == 0:
-                splresult[high] = self.highline(x[high] - self.x[-1])
+                result[extrap_high] = self.highline(x[extrap_high])
             elif der == 1:
-                splresult[high] = self.highline.coeffs[0]
-            elif der >= 2:
-                splresult[high] = 0.0
-        if der > 0:
-            splresult /= self.xscale**der
+                result[extrap_high] = self.highline.deriv()(x[extrap_high])
+            else:
+                result[extrap_high] = 0.0
+    
+        # Handle interpolation within range
+        if np.any(interp):
+            # Use scipy's splev to evaluate the B-spline
+            spline_result = splev(x_scaled[interp], (self.basis.padknots, self.coeff, 3), der=der)
+        
+            # Scale derivatives appropriately
+            if der > 0:
+                spline_result *= (self.xscale ** der)
+        
+            result[interp] = spline_result
+    
         if scalar:
-            splresult = splresult[()]
-        return splresult
+            return result[0]
+        return result
 
     def __call__(self, x, der=0):
         """Return the value of (the `der`th derivative of) the smoothing spline
